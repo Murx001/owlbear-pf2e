@@ -203,6 +203,7 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
           count: 1,
           sides: 20,
           mod: value,
+          as: { name: c.name, color: await OBR.player.getColor() },
         });
         void showCard({ kind: "check", msg });
         await write(

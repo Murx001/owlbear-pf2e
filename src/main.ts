@@ -278,7 +278,16 @@ function rollButton(
       if (!ask.ok) return;
       const total = ask.bonus;
       const t = total ? `${title} (bônus ${signed(total)})` : title;
-      const msg = await publishRoll({ title: t, count: 1, sides: 20, mod: value + total, dc: target() });
+      const msg = await publishRoll({
+        title: t,
+        count: 1,
+        sides: 20 
+        mod: value + total,
+        dc: target()
+        as: current
+          ? { name: current.name, color: await OBR.player.getColor() }
+    : undefined,
+});
       void showCard({ kind: "check", msg });
     })();
   });
