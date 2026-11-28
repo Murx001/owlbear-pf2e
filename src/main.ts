@@ -27,7 +27,7 @@ import { showCard } from "./cardView";
 import { tokenDistanceFeet } from "./grid";
 import { initCombat } from "./combatUi";
 import { fetchBuild, toCharacter } from "./pathbuilder";
-import { DEGREE_TEXT, publishEvent, publishRoll, signed, formulaText } from "./roll";
+import { DEGREE_TEXT, publishEvent, publishRoll, setActiveSheetName, signed, formulaText } from "./roll";
 import {
   LINK_KEY,
   creatureOfToken,
@@ -1830,6 +1830,7 @@ function renderHud(c: Character) {
       const newName = input.value.trim();
       if (save && newName) {
         c.name = newName;
+        setActiveSheetName(newName);
 
         if (c.pathbuilderId) {
           state = { ...state, displayName: newName };
@@ -2394,6 +2395,7 @@ async function importById(id: string) {
     const stored = await loadState(id).catch(() => undefined);
     state = stored ?? newState(c);
     if (stored?.displayName?.trim()) c.name = stored.displayName.trim();
+    setActiveSheetName(c.name);
     lastHp = state.hp;
     // Garante PV máx. e CA no estado e grava na sala: sem isso, o token vinculado não mostra a barra.
     state.baseAc = baseAc(c);
@@ -2536,6 +2538,7 @@ OBR.onReady(async () => {
     if (!current || !incoming || JSON.stringify(incoming) === JSON.stringify(state)) return;
     state = incoming;
     if (incoming.displayName?.trim()) current.name = incoming.displayName.trim();
+    setActiveSheetName(current.name);
     lastHp = state.hp;
     const scroll = $("#tab-ficha").parentElement!.scrollTop;
     renderSheet(current);

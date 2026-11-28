@@ -151,6 +151,12 @@ export async function publishEvent(text: string, as?: { name: string; color: str
   await OBR.broadcast.sendMessage(EVENT_CHANNEL, msg, { destination: "ALL" });
 }
 
+let activeSheetName: string | undefined;
+
+export function setActiveSheetName(name: string | undefined) {
+  activeSheetName = name?.trim() || undefined;
+}
+
 export async function publishRoll(req: RollRequest): Promise<RollMessage> {
   const count = Math.min(20, Math.max(1, req.count));
   const rolls = Array.from({ length: count }, () => rollDie(req.sides));
@@ -158,7 +164,7 @@ export async function publishRoll(req: RollRequest): Promise<RollMessage> {
 
   const msg: RollMessage = {
     id: crypto.randomUUID(),
-    name: req.as?.name ?? (await OBR.player.getName()),
+    name: req.as?.name ?? activeSheetName ?? (await OBR.player.getName()),
     color: req.as?.color ?? (await OBR.player.getColor()),
     title: req.title,
     label: formulaText(count, req.sides, req.mod),

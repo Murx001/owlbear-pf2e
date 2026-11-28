@@ -908,9 +908,15 @@ export function initCreatures(
       hit.append(el("span", "lbl", "Dano"), el("span", "n", dmg ? formulaText(dmg.dice, dmg.die, dmg.bonus) : a.damage || "—"));
       hit.title = dmg ? "Rola só o dano (sem alvo)" : "Dano não lido: role à mão";
       hit.disabled = !dmg;
-      hit.addEventListener("click", () => {
+      hit.addEventListener("click", async () => {
         if (!dmg) return;
-        void publishRoll({ title: `${a.name} (dano)`, count: dmg.dice, sides: dmg.die, mod: dmg.bonus });
+        await publishRoll({
+          title: `${a.name} (dano)`,
+          count: dmg.dice,
+          sides: dmg.die,
+          mod: dmg.bonus,
+          as: { name: publicLink(c).name, color: await OBR.player.getColor() },
+        });
       });
       row.append(atk, hit);
       box.append(row);
@@ -1504,6 +1510,7 @@ export function initCreatures(
           count: 1,
           sides: 20,
           mod: creaturePerception(c).value, // com as condições
+          as: { name: publicLink(c).name, color: await OBR.player.getColor() },
         });
         void showCard({ kind: "check", msg });
         await saveCombat(
