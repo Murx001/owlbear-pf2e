@@ -281,9 +281,9 @@ function rollButton(
       const msg = await publishRoll({
         title: t,
         count: 1,
-        sides: 20 
+        sides: 20, 
         mod: value + total,
-        dc: target()
+        dc: target(),
         as: current
           ? { name: current.name, color: await OBR.player.getColor() }
     : undefined,
