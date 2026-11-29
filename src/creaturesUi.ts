@@ -1338,6 +1338,51 @@ export function initCreatures(
     return row;
   }
 
+  /** Nome da criatura em jogo: clicar troca por um campo de texto e salva ao confirmar. */
+  function creatureNameButton(c: Creature, onRenamed: () => void): HTMLElement {
+    const nameButton = el("button", "hud-name-button");
+    nameButton.type = "button";
+    nameButton.title = "clique para editar o nome";
+    nameButton.append(el("strong", undefined, c.name));
+    nameButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = c.name;
+      input.maxLength = 60;
+      input.addEventListener("click", (inputEvent) => inputEvent.stopPropagation());
+      input.addEventListener("keydown", (inputEvent) => inputEvent.stopPropagation());
+
+      let finished = false;
+      const finish = (save: boolean) => {
+        if (finished) return;
+        finished = true;
+        const newName = input.value.trim();
+        if (save && newName && newName !== c.name) {
+          upsertCreature({ ...c, name: newName });
+        }
+        onRenamed();
+      };
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          input.blur();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          finish(false);
+        }
+      });
+      input.addEventListener("blur", () => finish(true));
+
+      nameButton.replaceWith(input);
+      input.focus();
+      input.select();
+    });
+    return nameButton;
+  }
+
   function instanceCard(c: Creature): HTMLElement {
     const s = statusOf(c);
     const li = el("li", "creature");
@@ -1376,7 +1421,7 @@ export function initCreatures(
       bar.append(t);
     }
     names.append(
-      el("strong", undefined, c.name),
+      creatureNameButton(c, () => render()),
       el("span", "sub", `${c.hp}/${c.hpMax} PV${c.temp ? ` (+${c.temp})` : ""} · ${s.label}`),
       bar,
     );
