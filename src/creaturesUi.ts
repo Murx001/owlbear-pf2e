@@ -53,6 +53,7 @@ import { addCombatant, loadCombat, saveCombat } from "./combat";
 import { COND_BY_KEY, CONDITIONS, condTags } from "./conditions";
 import { durationLabel, pruneDurations } from "./durations";
 import { showCard } from "./cardView";
+import { conditionNameButton } from "./conditionCard";
 import { aonSearch } from "./featData";
 import { damageParts, fetchSpell } from "./spellData";
 import { prefetchFixes } from "./spellFixes";
@@ -1496,9 +1497,8 @@ export function initCreatures(
       for (const [key, val] of conds) {
         const chip = el("span", "chip");
         chip.append(
-          el(
-            "span",
-            undefined,
+          conditionNameButton(
+            key,
             `${COND_BY_KEY.get(key)?.pt ?? key}${val > 1 ? ` ${val}` : ""}${c.durations?.[key] ? ` · ${durationLabel(c.durations[key])}` : ""}`,
           ),
           button(

@@ -454,5 +454,21 @@ Na aba Ação, em "Magias — …", cada rank mostra o título e as **bolinhas d
 2. O painel no celular **não pode ficar mais alto que a tela**: o tamanho de partida no manifesto é 700 (um valor maior empurrava a barra de alvos e as abas para fora da tela, e não dava para posicionar a área da magia). Só no computador a altura cresce, por código.
 3. Conjure uma magia de área no celular e **posicione a área**: a barra com Posicionar área, Alvos à mão e Resolver aparece inteira.
 
-### 72. Painel mais alto no computador
-A largura continua 460. No computador (tela com 900 px ou mais) a altura acompanha a tela (760 a 1000 px); no celular fica 700. O painel em branco que apareceu junto com o primeiro aumento era do anexo das barras ao token (item 70), não do tamanho. Conferir: o painel abre com as abas, ocupa a altura da janela e não cobre a barra de baixo do Owlbear.
+### 72. Altura do painel (código removido)
+O Owlbear limita o painel lateral a cerca de 70% da janela, então o pedido de altura maior por código foi removido: a altura é a do manifesto (700) e a largura continua 460. Conferir só que o painel abre normal, com as abas, no computador e no celular.
+
+### 75. Histórico: balão ou aba no painel (cada jogador escolhe)
+1. Por padrão nada muda: o botão de pergaminho continua no canto do mapa e abre o balão do histórico.
+2. No painel, toque no **⋮** (no computador, canto superior direito, no fim da barra de abas; no celular, no fim da barra de baixo). Abre o menu **Histórico da mesa** com **Balão flutuante no mapa** (marcado) e **Aba no painel**.
+3. Escolha **Aba no painel**: o botão e o balão somem do mapa na hora, aparece a aba **Histórico** e ela abre com a lista (mesmas rolagens e avisos, com **Limpar**).
+4. Com a aba em outra tela, peça uma rolagem a alguém: aparece a bolinha vermelha com o número de novidades na aba Histórico. Abrir a aba zera a bolinha.
+5. Volte pelo **⋮** para **Balão flutuante no mapa**: a aba some, o painel volta para Ação e o botão do histórico reaparece no mapa.
+6. A escolha fica guardada no navegador de cada jogador (o mestre e cada jogador escolhem a sua). Recarregar a página mantém a escolha.
+
+### 76. Ler o que uma condição faz
+1. Na aba **Ficha**, em **Condições**, adicione uma condição (ex.: Amedrontado). O nome na fichinha fica com um sublinhado pontilhado.
+2. Toque no **nome** (não no − / + / ×): abre o cartão padrão no meio da tela, com o nome em português e o original ("Amedrontado (Frightened)"), a marca **Condição** e o texto oficial do Foundry em inglês.
+3. **Traduzir para PT-BR** e **Mostrar a todos** funcionam como nos talentos e itens.
+4. "Escudo erguido" abre a ação **Raise a Shield** e "Magia Escudo" abre a magia **Shield**.
+5. Mestre: nas criaturas, o nome de cada condição da fichinha também abre o cartão.
+6. Os botões − / + / × continuam só mudando a condição, sem abrir o cartão.

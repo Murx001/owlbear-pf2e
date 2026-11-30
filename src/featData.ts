@@ -218,3 +218,42 @@ export async function fetchEquipment(name: string): Promise<FeatInfo | null> {
 
 /** Busca no Archives of Nethys, para quando o Foundry não tem o item. */
 export const aonSearch = (name: string) => `https://2e.aonprd.com/Search.aspx?q=${encodeURIComponent(sans(name))}`;
+
+/* ---------- condições ---------- */
+/** Arquivo do Foundry de cada condição: quase todas ficam em "conditions/<chave>"; as do escudo, não. */
+const CONDITION_PATH: Record<string, string> = {
+  "shield-raised": "actions/basic/raise-a-shield",
+  "shield-spell": "spells/spells/cantrip/shield",
+};
+
+/** Descrição oficial (em inglês) de uma condição, pela chave da extensão ("frightened"). `null` se não achar. */
+export async function fetchCondition(key: string): Promise<FeatInfo | null> {
+  const cacheId = `pf2e.cond1:${key}`;
+  if (memory.has(cacheId)) return memory.get(cacheId)!;
+  try {
+    const raw = localStorage.getItem(cacheId);
+    if (raw) {
+      const v = JSON.parse(raw) as FeatInfo;
+      memory.set(cacheId, v);
+      return v;
+    }
+  } catch {
+    /* sem cache */
+  }
+  const path = CONDITION_PATH[key] ?? `conditions/${key}`;
+  const json = await fetch(`${RAW}/${path}.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  const info = json?.system ? parseFeat(json) : null;
+  // Condições não têm nível nem ações; a magia Escudo traz traços que ajudam a entender.
+  if (info && !CONDITION_PATH[key]) info.level = undefined;
+  memory.set(cacheId, info);
+  if (info) {
+    try {
+      localStorage.setItem(cacheId, JSON.stringify(info));
+    } catch {
+      /* ok */
+    }
+  }
+  return info;
+}

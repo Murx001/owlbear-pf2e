@@ -82,3 +82,23 @@ export function listenRolls(isLogOpen: () => Promise<boolean>) {
     void note({ t: "roll", at: Date.now(), m: msg });
   });
 }
+
+/** Onde cada jogador vê o histórico: no balão flutuante do mapa (padrão) ou numa aba do painel. */
+export const LOG_MODE_KEY = "pf2e.logMode";
+export type LogMode = "balloon" | "tab";
+
+export function getLogMode(): LogMode {
+  try {
+    return localStorage.getItem(LOG_MODE_KEY) === "tab" ? "tab" : "balloon";
+  } catch {
+    return "balloon";
+  }
+}
+
+export function setLogMode(mode: LogMode) {
+  try {
+    localStorage.setItem(LOG_MODE_KEY, mode);
+  } catch {
+    /* sem armazenamento: vale só nesta página */
+  }
+}

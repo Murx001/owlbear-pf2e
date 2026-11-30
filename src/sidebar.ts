@@ -1,6 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { asset } from "./assets";
-import { setUnread } from "./logStore";
+import { LOG_MODE_KEY, getLogMode, setUnread } from "./logStore";
 import { BTN_SIZE, LOG_MOVE_DONE, LOG_MOVE_REQ, clampPos, savePos, savedPos, type MoveDone } from "./logPos";
 
 /** Barra lateral do histórico: um botão de pergaminho na direita abre e fecha o painel. */
@@ -145,6 +145,25 @@ export async function initSidebar() {
     await OBR.popover.close(LOG_MOVER).catch(() => undefined);
     await openButton().catch(() => undefined);
   });
+  // O jogador pode trocar o balão pela aba "Histórico" do painel (menu ⋮): some ou volta na hora.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== LOG_MODE_KEY) return;
+    if (getLogMode() === "tab") void hideButton();
+    else void showButton();
+  });
+  if (getLogMode() === "tab") return;
+  await showButton();
+}
+
+/** Fecha o botão e o painel flutuantes (o histórico passou para a aba do painel). */
+async function hideButton() {
+  panelOpen = false;
+  await OBR.popover.close(LOG_PANEL).catch(() => undefined);
+  await OBR.popover.close(LOG_BUTTON).catch(() => undefined);
+}
+
+/** Abre o botão flutuante do histórico. */
+async function showButton() {
   // Na primeira vez a sala pode ainda não estar pronta (celular): tenta de novo antes de avisar.
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {

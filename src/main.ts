@@ -24,10 +24,12 @@ import { loadState, onStateChange, saveState, type CharState } from "./state";
 import { applyRecovery, deathLimit, hitWhileDown, recoveryDc, settle, stabilize } from "./dying";
 import { CAST_REQ, type CastAction } from "./cardData";
 import { showCard } from "./cardView";
+import { conditionNameButton } from "./conditionCard";
 import { tokenDistanceFeet } from "./grid";
 import { initCombat } from "./combatUi";
 import { fetchBuild, toCharacter } from "./pathbuilder";
-import { DEGREE_TEXT, publishEvent, publishRoll, setActiveSheetName, signed, formulaText } from "./roll";
+import { DEGREE_TEXT, publishEvent, publishRoll, setActiveSheetName, signed, formulaText, buildRollItem, buildEventItem } from "./roll";
+import { LOG_KEY, LOG_MODE_KEY, UNREAD_KEY, clearLog, getLogMode, getUnread, loadLog, setLogMode, setUnread, type LogMode } from "./logStore";
 import {
   LINK_KEY,
   creatureOfToken,
@@ -120,6 +122,7 @@ app.innerHTML = `
     </section>
     <section id="tab-combate" hidden></section>
     <section id="tab-morrendo" hidden></section>
+    <section id="tab-historico" hidden></section>
     <section id="tab-criaturas" hidden>
       <div id="gm-creatures"></div>
     </section>
@@ -147,13 +150,20 @@ app.innerHTML = `
     <button data-tab="combate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10M7 20.5h10M8 3.5v4l4 4.5-4 4.5v4M16 3.5v4l-4 4.5 4 4.5v4"/></svg><span>Combate</span></button>
     <button data-tab="morrendo" id="dying-tab" class="dying-tab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10zM3 13h4l2-3 3 5 2-3h7"/></svg><span>Morrendo</span></button>
     <button data-tab="criaturas" id="creatures-tab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5h16M4 18.5 3 8l5 4 4-7 4 7 5-4-1 10.5"/></svg><span>Mestre</span></button>
+    <button data-tab="historico" id="log-tab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a2 2 0 0 1 2 2V17a2.5 2.5 0 0 1-2.5 2.5H8M7 3.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9.5M10 8.5h6M10 12h6"/></svg><span>Histórico</span><span class="tab-dot" id="log-dot" hidden></span></button>
+    <button type="button" class="kebab" id="menu-btn" aria-label="Opções" title="Opções" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="18.5" r="1.3" fill="currentColor"/></svg></button>
+    <div class="menu" id="menu" role="menu" hidden>
+      <div class="menu-title">Histórico da mesa</div>
+      <label class="menu-opt"><input type="radio" name="log-mode" value="balloon"> Balão flutuante no mapa</label>
+      <label class="menu-opt"><input type="radio" name="log-mode" value="tab"> Aba no painel</label>
+    </div>
   </nav>
 `;
 
 const $ = <T extends HTMLElement>(sel: string) => app.querySelector<T>(sel)!;
 
 /* ---------- abas ---------- */
-const TABS = ["agir", "testes", "ficha", "combate", "morrendo", "criaturas"] as const;
+const TABS = ["agir", "testes", "ficha", "combate", "morrendo", "criaturas", "historico"] as const;
 type TabName = (typeof TABS)[number];
 
 /** Aba aberta e, no mestre, a criatura em foco (a que ele tocou no mapa). */
@@ -169,10 +179,89 @@ function switchTab(name: TabName) {
     x.classList.toggle("active", x.dataset.tab === name);
   });
   for (const t of TABS) $(`#tab-${t}`).hidden = t !== name;
+  if (name === "historico") {
+    setUnread(0);
+    renderLogTab();
+  }
+  showLogDot();
 }
 app.querySelectorAll<HTMLButtonElement>(".tabs button[data-tab]").forEach((b) =>
   b.addEventListener("click", () => switchTab(b.dataset.tab as TabName)),
 );
+
+/* ---------- histórico: balão flutuante (padrão) ou aba no painel, à escolha de cada jogador ---------- */
+const logTab = $<HTMLButtonElement>("#log-tab");
+const menuBtn = $<HTMLButtonElement>("#menu-btn");
+const menu = $("#menu");
+
+/** Lista do histórico dentro da aba (as mesmas entradas do balão, lidas do armazenamento do navegador). */
+function renderLogTab() {
+  const box = $("#tab-historico");
+  const head = el("div", "log-head");
+  head.append(el("strong", undefined, "Histórico"));
+  const clear = button("Limpar", () => {
+    clearLog();
+    renderLogTab();
+  }, "ghost");
+  clear.title = "Apaga o histórico só neste navegador";
+  head.append(clear);
+  const list = el("ul", "log-list");
+  const entries = loadLog();
+  if (entries.length === 0) list.append(el("li", "empty", "As rolagens e os avisos da mesa aparecem aqui."));
+  for (const e of entries) list.append(e.t === "roll" ? buildRollItem(e.m) : buildEventItem(e.m));
+  box.replaceChildren(head, list);
+}
+
+function showLogDot() {
+  const logDot = document.getElementById("log-dot");
+  if (!logDot) return;
+  const n = getUnread();
+  logDot.hidden = n <= 0 || activeTab === "historico";
+  logDot.textContent = n > 9 ? "9+" : String(n);
+}
+
+/** Mostra ou esconde a aba conforme o modo escolhido; a página de fundo cuida do balão. */
+function applyLogMode() {
+  const mode = getLogMode();
+  logTab.hidden = mode !== "tab";
+  if (mode !== "tab" && activeTab === "historico") switchTab(current ? "agir" : "ficha");
+  menu.querySelectorAll<HTMLInputElement>('input[name="log-mode"]').forEach((r) => (r.checked = r.value === mode));
+  showLogDot();
+}
+
+function toggleMenu(open = menu.hidden) {
+  menu.hidden = !open;
+  menuBtn.setAttribute("aria-expanded", String(open));
+}
+menuBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleMenu();
+});
+menu.addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("click", () => toggleMenu(false));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !menu.hidden) toggleMenu(false);
+});
+menu.querySelectorAll<HTMLInputElement>('input[name="log-mode"]').forEach((r) =>
+  r.addEventListener("change", () => {
+    if (!r.checked) return;
+    setLogMode(r.value as LogMode);
+    applyLogMode();
+    if (r.value === "tab") switchTab("historico");
+    toggleMenu(false);
+  }),
+);
+// A página de fundo grava cada rolagem; aqui só relemos quando o histórico ou os não lidos mudam.
+window.addEventListener("storage", (e) => {
+  if (e.key === LOG_MODE_KEY) applyLogMode();
+  if (e.key === LOG_KEY && activeTab === "historico" && !logTab.hidden) renderLogTab();
+  if (e.key === UNREAD_KEY) {
+    // Com a aba aberta, o que chega já foi visto.
+    if (activeTab === "historico" && !logTab.hidden && getUnread() > 0) setUnread(0);
+    showLogDot();
+  }
+});
+applyLogMode();
 
 /* ---------- aba Dados ---------- */
 const diceEl = $<HTMLDivElement>("#dice");
@@ -1711,11 +1800,11 @@ function conditionsBlock(c: Character): HTMLElement {
     if (def.valued) {
       chip.append(
         mini("−", () => set(key, val - 1), `Diminuir ${def.pt}`),
-        el("span", undefined, `${def.pt} ${val}${durSuffix(state.durations?.[key])}`),
+        conditionNameButton(key, `${def.pt} ${val}${durSuffix(state.durations?.[key])}`),
         mini("+", () => set(key, val + 1), `Aumentar ${def.pt}`),
       );
     } else {
-      chip.append(el("span", undefined, `${def.pt}${durSuffix(state.durations?.[key])}`), mini("×", () => set(key, 0), `Remover ${def.pt}`));
+      chip.append(conditionNameButton(key, `${def.pt}${durSuffix(state.durations?.[key])}`), mini("×", () => set(key, 0), `Remover ${def.pt}`));
     }
     chips.append(chip);
   }
