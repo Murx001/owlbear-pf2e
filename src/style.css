@@ -1163,9 +1163,34 @@ details.bulk-vis[open] > summary {
 .fields label.xsides[hidden] {
   display: none;
 }
-.dice-block .fields {
+/* Dados avulsos: dados e campos na mesma faixa; Bônus e CD sobem para o lado dos últimos dados. */
+.dice-row {
+  display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
 }
-.dice-block .fields label {
+.dice-row .dice,
+.dice-row .fields {
+  display: contents;
+}
+.dice-row .dice button {
+  min-width: 46px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dice-row .fields label {
+  flex: 1 1 64px;
   min-width: 64px;
+  max-width: 120px;
+}
+.dice-hint {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #8f94a8;
 }

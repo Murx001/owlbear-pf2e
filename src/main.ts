@@ -8,7 +8,7 @@ import { revealSoon } from "./reveal";
 import { creatureAc, getCreature, type Creature, type CreatureAbility } from "./creatures";
 import { cancelCreatureAttack, creatureAttackSelection, setCreatureConfirm, watchCreatureAttack } from "./creatureAttack";
 import { abilityCast } from "./creatureAbility";
-import { CARD_SHARE, type CardData } from "./cardData";
+import type { CardData } from "./cardData";
 import { aonSearch, fetchEquipment, fetchFeat } from "./featData";
 import {
   COND_BY_KEY,
@@ -24,6 +24,7 @@ import { loadState, onStateChange, saveState, type CharState } from "./state";
 import { applyRecovery, deathLimit, hitWhileDown, recoveryDc, settle, stabilize } from "./dying";
 import { CAST_REQ, type CastAction } from "./cardData";
 import { showCard } from "./cardView";
+import { secretRolls, setGm, setSecretRolls, showRollCard } from "./share";
 import { conditionNameButton } from "./conditionCard";
 import { tokenDistanceFeet } from "./grid";
 import { initCombat } from "./combatUi";
@@ -106,13 +107,14 @@ app.innerHTML = `
     <section id="tab-testes" hidden>
       <div id="sheet-testes"><p class="sub">Importe a ficha na aba Ficha para ver perícias e salvaguardas.</p></div>
       <section class="block dice-block">
-        <h4>Dados avulsos</h4>
-        <div class="dice" id="dice"></div>
-        <div class="fields">
-          <label id="xsides-wrap" class="xsides" hidden>Faces <input id="xsides" type="number" inputmode="numeric" min="2" max="1000" value="100" /></label>
-          <label>Qtd <input id="count" type="number" min="1" max="20" value="1" /></label>
-          <label>Bônus <input id="mod" type="number" value="0" /></label>
-          <label>CD <input id="dc" type="number" min="0" placeholder="opc." /></label>
+        <h4>Dados avulsos <span class="dice-hint">toque soma · segure tira</span></h4>
+        <div class="dice-row">
+          <div class="dice" id="dice"></div>
+          <div class="fields">
+            <label id="xsides-wrap" class="xsides" hidden>Faces <input id="xsides" type="number" inputmode="numeric" min="2" max="1000" value="100" /></label>
+            <label>Bônus <input id="mod" type="number" inputmode="numeric" value="0" /></label>
+            <label>CD <input id="dc" type="number" inputmode="numeric" min="0" placeholder="opc." /></label>
+          </div>
         </div>
         <button id="roll" class="roll">Rolar 1d20</button>
       </section>
@@ -160,6 +162,10 @@ app.innerHTML = `
       <div class="menu-title">Histórico da mesa</div>
       <label class="menu-opt"><input type="radio" name="log-mode" value="balloon"> Balão flutuante no mapa</label>
       <label class="menu-opt"><input type="radio" name="log-mode" value="tab"> Aba no painel</label>
+      <div id="menu-gm" hidden>
+        <div class="menu-title">Rolagens do mestre</div>
+        <label class="menu-opt"><input type="checkbox" id="gm-secret"> Secretas: só você vê o cartão e o resultado</label>
+      </div>
     </div>
   </nav>
 `;
@@ -273,7 +279,6 @@ applyLogMode();
 
 /* ---------- aba Dados ---------- */
 const diceEl = $<HTMLDivElement>("#dice");
-const countEl = $<HTMLInputElement>("#count");
 const modEl = $<HTMLInputElement>("#mod");
 const dcEl = $<HTMLInputElement>("#dc");
 const rollBtn = $<HTMLButtonElement>("#roll");
@@ -282,55 +287,108 @@ const xWrapEl = $<HTMLLabelElement>("#xsides-wrap");
 let sides = 20;
 /** dX selecionado: as faces vêm do campo "Faces", que só aparece nesse caso. */
 let customDie = false;
+/** Quantos dados: cada toque no dado escolhido soma 1; segurar (ou clique direito) tira 1. */
+let count = 1;
+const MAX_COUNT = 20;
 
 const int = (el: HTMLInputElement, fallback: number) => {
   const n = parseInt(el.value, 10);
   return Number.isFinite(n) ? n : fallback;
 };
 const diceForm = () => ({
-  count: Math.min(20, Math.max(1, int(countEl, 1))),
+  count: count,
   mod: int(modEl, 0),
 });
 
 function refreshDice() {
   if (customDie) sides = Math.min(X_MAX, Math.max(X_MIN, int(xSidesEl, 100)));
   diceEl.querySelectorAll("button").forEach((b) => {
-    b.classList.toggle("active", customDie ? b.dataset.sides === "x" : b.dataset.sides === String(sides));
+    const on = customDie ? b.dataset.sides === "x" : b.dataset.sides === String(sides);
+    b.classList.toggle("active", on);
+    const name = b.dataset.sides === "x" ? "dX" : `d${b.dataset.sides}`;
+    b.textContent = on && count > 1 ? `${count}${name}` : name;
   });
   xWrapEl.hidden = !customDie;
   const f = diceForm();
   dcEl.disabled = !(sides === 20 && f.count === 1);
-  rollBtn.textContent = `Rolar ${formulaText(f.count, sides, f.mod)}`;
+  rollBtn.textContent = `Rolar ${formulaText(f.count, sides, f.mod)}${secretRolls() ? " (secreta)" : ""}`;
+}
+
+/**
+ * Um botão de dado, como no Witchdice: tocar no dado escolhido soma mais um (2d20, 3d20…), tocar
+ * em outro dado troca e volta a 1. Segurar (no celular) ou clique direito (no computador) tira um.
+ */
+function dieButton(key: string, label: string, select: () => void) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = label;
+  b.dataset.sides = key;
+  b.title = `${label}: toque de novo para somar mais um; segure para tirar um`;
+  const active = () => b.classList.contains("active");
+  const less = () => {
+    if (!active()) {
+      select();
+      return;
+    }
+    count = Math.max(1, count - 1);
+    navigator.vibrate?.(15);
+    refreshDice();
+  };
+  let timer = 0;
+  let held = false;
+  b.addEventListener("pointerdown", (e) => {
+    held = false;
+    if (e.button !== 0) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      held = true;
+      less();
+    }, 450);
+  });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => window.clearTimeout(timer));
+  // Clique direito no computador; no celular o toque longo também dispara isto (já contado acima).
+  b.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    if (held) return;
+    held = true;
+    less();
+  });
+  b.addEventListener("click", () => {
+    if (held) {
+      held = false;
+      return;
+    }
+    if (active()) {
+      count = Math.min(MAX_COUNT, count + 1);
+      refreshDice();
+    } else select();
+  });
+  b.addEventListener("keydown", (e) => {
+    if (e.key === "-" || e.key === "Backspace" || e.key === "ArrowDown") {
+      e.preventDefault();
+      if (active()) less();
+    }
+  });
+  diceEl.appendChild(b);
 }
 
 for (const d of DICE) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = `d${d}`;
-  b.dataset.sides = String(d);
-  b.addEventListener("click", () => {
+  dieButton(String(d), `d${d}`, () => {
     sides = d;
     customDie = false;
+    count = 1;
     refreshDice();
   });
-  diceEl.appendChild(b);
 }
-{
-  // dX: o campo de faces aparece na própria tela (teclado numérico no celular), sem janela de pergunta.
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = "dX";
-  b.dataset.sides = "x";
-  b.setAttribute("aria-label", "Dado com outro número de faces");
-  b.addEventListener("click", () => {
-    customDie = true;
-    refreshDice();
-    xSidesEl.focus();
-    xSidesEl.select();
-  });
-  diceEl.appendChild(b);
-}
-[countEl, modEl, xSidesEl].forEach((el) => el.addEventListener("input", refreshDice));
+// dX: o campo de faces aparece na própria tela (teclado numérico no celular), sem janela de pergunta.
+dieButton("x", "dX", () => {
+  customDie = true;
+  count = 1;
+  refreshDice();
+  xSidesEl.focus();
+  xSidesEl.select();
+});
+[modEl, xSidesEl].forEach((el) => el.addEventListener("input", refreshDice));
 
 rollBtn.addEventListener("click", () => {
   const f = diceForm();
@@ -340,7 +398,8 @@ rollBtn.addEventListener("click", () => {
     sides,
     mod: f.mod,
     dc: dcRaw === "" ? undefined : parseInt(dcRaw, 10),
-  }).then((msg) => showCard({ kind: "check", msg }));
+    secret: secretRolls(),
+  }).then((msg) => showRollCard({ kind: "check", msg }));
 });
 
 /* ---------- aba Ficha ---------- */
@@ -403,11 +462,12 @@ function rollButton(
         sides: 20, 
         mod: value + total,
         dc: target(),
+        secret: secretRolls(),
         as: current
           ? { name: current.name, color: await OBR.player.getColor() }
     : undefined,
 });
-      void showCard({ kind: "check", msg });
+      void showRollCard({ kind: "check", msg });
     })();
   });
   return b;
@@ -895,11 +955,8 @@ async function resolveSpellOn(p: SpellPending, targets: Marked[]) {
     }
 
     const card: CardData = { kind: "spell", cast, mode, rolled, results, offline };
-    void showCard(card);
-    if (p.casterToken) {
-      // Habilidade de criatura: o resultado é público (alvos secretos não vazam PV nem CA).
-      void OBR.broadcast.sendMessage(CARD_SHARE, { ...card, sharedBy: "Mestre" }, { destination: "REMOTE" });
-    }
+    // Magias mexem nos PV de outros: o cartão é sempre público (alvos secretos não vazam PV nem CA).
+    void showRollCard(card, { public: true, by: p.casterToken ? "Mestre" : undefined });
     say(
       offline
         ? "O mestre não respondeu. Ele precisa estar na sala com a extensão ativa."
@@ -979,7 +1036,7 @@ async function resolveManeuverOn(p: AttackPending, targetName: string, creatureI
       result = await resolveManeuver(spec, m, pcSaveTarget(pbId!, targetName));
     }
     if (result) {
-      void showCard({ kind: "maneuver", result });
+      void showRollCard({ kind: "maneuver", result }, { public: true });
       // Efeitos em quem fez a manobra (ex.: cair no chão ao falhar criticamente) valem na ficha dele.
       if (result.self.length > 0 && current.pathbuilderId) {
         await pcSaveTarget(current.pathbuilderId, current.name).applyConditions(result.self, current.pathbuilderId);
@@ -1112,7 +1169,7 @@ async function onTargetPicked(tokenId: string) {
       result = await resolveAttack(spec, link!.pathbuilderId, link!.name);
     }
     if (result) {
-      void showCard({ kind: "attack", result, nextPenalty: mapFor(attackNumber) });
+      void showRollCard({ kind: "attack", result, nextPenalty: mapFor(attackNumber) }, { public: true });
       say(describeResult(result));
     } else {
       say("O mestre não conseguiu resolver o ataque (alvo sem dados cadastrados).", true);
@@ -1380,12 +1437,12 @@ async function recoveryCheck(c: Character) {
   const dc = recoveryDc(dying);
   const ask = await confirmRoll("Teste de recuperação", [`Teste simples: d20 contra CD ${dc} (10 + Morrendo ${dying})`]);
   if (!ask.ok) return;
-  const msg = await publishRoll({ title: `Teste de recuperação (Morrendo ${dying})`, count: 1, sides: 20, mod: ask.bonus, dc });
+  const msg = await publishRoll({ title: `Teste de recuperação (Morrendo ${dying})`, count: 1, sides: 20, mod: ask.bonus, dc, secret: secretRolls() });
   const degree = msg.degree ?? "failure";
   const r = applyRecovery(state, degree);
   state = r.state;
   commit(c);
-  void showCard({ kind: "check", msg });
+  void showRollCard({ kind: "check", msg });
   say(`${DEGREE_TEXT[degree]}. ${r.text}`);
   void publishEvent(`teste de recuperação: ${DEGREE_TEXT[degree]}. ${r.text}`);
 }
@@ -2093,6 +2150,7 @@ function renderSheet(c: Character) {
           count: d.dice,
           sides: d.die,
           mod: d.bonus,
+          secret: secretRolls(),
         });
       });
       const gear = el("button", "gear", "⚙");
@@ -2601,6 +2659,17 @@ OBR.onReady(async () => {
   // Aba de criaturas: só o mestre vê (os dados ficam no navegador dele).
   if ((await OBR.player.getRole()) === "GM") {
     $("#creatures-tab").hidden = false;
+    // Rolagens secretas: o mestre liga no menu ⋮; ataques e magias de criaturas seguem públicos.
+    setGm(true);
+    const secretBox = $<HTMLInputElement>("#gm-secret");
+    $("#menu-gm").hidden = false;
+    secretBox.checked = secretRolls();
+    secretBox.addEventListener("change", () => {
+      setSecretRolls(secretBox.checked);
+      refreshDice();
+      say(secretBox.checked ? "Rolagens secretas ligadas: só você vê os seus testes." : "Rolagens secretas desligadas: todos veem os cartões.");
+    });
+    refreshDice();
     // Em produção o painel mostra só as criaturas em jogo; os testes de tela podem pedir tudo junto.
     const part = (window as unknown as { __PF2E_PART?: "play" | "all" }).__PF2E_PART ?? "play";
     creaturesUi = initCreatures($("#gm-creatures"), () => renderMasterHud(), part, (c, a) => void useCreatureAbility(c, a), (c, cast, mode, consume) => void askSpellTarget(cast.spell.name, cast, mode, consume, c.tokenId));

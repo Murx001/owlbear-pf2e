@@ -14,7 +14,7 @@ import {
 } from "./combat";
 import { COND_BY_KEY, withConditions } from "./conditions";
 import { tickDurations, type DurationHost, type TickEvent } from "./durations";
-import { showCard } from "./cardView";
+import { secretRolls, showRollCard } from "./share";
 import { goToToken, tokenForCombatant } from "./focusToken";
 import { getCreature, loadCreatures, upsertCreature } from "./creatures";
 import { resetCreatureMaps } from "./creatureAttack";
@@ -36,6 +36,29 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 function button(text: string, onClick: () => void, cls?: string) {
   const b = el("button", cls, text);
   b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+/** Ícones dos controles do combate (mesmo traço das abas). */
+const ICON = {
+  start: '<path d="M7 4.5v15l12-7.5z"/>',
+  turn: '<path d="M5.5 5v14l10-7zM18.5 5v14"/>',
+  round: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  clear: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.5 10.5v6M13.5 10.5v6"/>',
+  d20: '<path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4zM12 2.8 7.5 15h9zM4 7.4l3.5 7.6M20 7.4 16.5 15M7.5 15 12 21.2 16.5 15"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+};
+
+/** Botão de ícone com uma legenda curta embaixo (o nome completo fica no título e no leitor de tela). */
+function iconButton(icon: keyof typeof ICON, caption: string, full: string, onClick: () => void, cls = "cbtn") {
+  const b = el("button", cls);
+  b.type = "button";
+  b.title = full;
+  b.setAttribute("aria-label", full);
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg>`;
+  if (caption) b.append(el("span", undefined, caption));
   b.addEventListener("click", onClick);
   return b;
 }
@@ -150,9 +173,25 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
 
     // Controles do mestre
     if (isGM) {
-      const row = el("div", "import");
+      const row = el("div", "combat-ctrl");
+      // Limpar apaga a ordem inteira: pede um segundo toque para confirmar.
+      const clear = iconButton("clear", "Limpar", "Limpar a ordem de iniciativa", () => {
+        if (clear.dataset.armed === "1") {
+          void write(emptyCombat());
+          return;
+        }
+        clear.dataset.armed = "1";
+        clear.classList.add("armed");
+        clear.querySelector("span")!.textContent = "Confirmar";
+        window.setTimeout(() => {
+          if (!clear.isConnected) return;
+          clear.dataset.armed = "";
+          clear.classList.remove("armed");
+          clear.querySelector("span")!.textContent = "Limpar";
+        }, 3000);
+      });
       row.append(
-        button(combat.active ? "Próximo turno" : "Iniciar combate", async () => {
+        iconButton(combat.active ? "turn" : "start", combat.active ? "Turno" : "Iniciar", combat.active ? "Próximo turno" : "Iniciar combate", async () => {
           const r = nextTurn(combat);
           if (r.combat.round !== combat.round || !r.combat.active) resetCreatureMaps();
           await write(r.combat);
@@ -162,7 +201,7 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
         }),
         ...(combat.active
           ? [
-              button("Próximo round", async () => {
+              iconButton("round", "Rodada", "Próxima rodada (pula para o começo da rodada seguinte)", async () => {
                 // Passa por todos os turnos que faltam, contando as condições de cada um, e começa
                 // o round seguinte. O MAP de todos volta ao 1º ataque (o round mudou).
                 let c = combat;
@@ -181,8 +220,8 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
               }),
             ]
           : []),
-        button("Encerrar", () => write(endCombat(combat))),
-        button("Limpar", () => write(emptyCombat())),
+        iconButton("stop", "Encerrar", "Encerrar o combate (a ordem fica)", () => write(endCombat(combat))),
+        clear,
       );
       root.append(row);
     }
@@ -193,7 +232,7 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
       const stats = [c.perception, ...c.skills];
       const select = el("select");
       for (const s of stats) select.append(new Option(s.name, s.key));
-      const rollBtn = button(`Rolar iniciativa de ${c.name}`, async () => {
+      const rollBtn = iconButton("d20", "Rolar iniciativa", `Rolar iniciativa de ${c.name}`, async () => {
         const stat = stats.find((s) => s.key === select.value) ?? c.perception;
         const { value } = withConditions(stat.total, deps.getState().conditions, {
           ability: stat.ability,
@@ -204,8 +243,9 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
           sides: 20,
           mod: value,
           as: { name: c.name, color: await OBR.player.getColor() },
+          secret: secretRolls(),
         });
-        void showCard({ kind: "check", msg });
+        void showRollCard({ kind: "check", msg });
         await write(
           addCombatant(combat, {
             id: c.pathbuilderId ?? c.name,
@@ -215,6 +255,7 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
           }),
         );
       });
+      rollBtn.className = "cbtn wide";
       const row = el("div", "import");
       row.append(select, rollBtn);
       root.append(row);
@@ -230,7 +271,7 @@ export async function initCombat(root: HTMLElement, deps: CombatDeps) {
       value.type = "number";
       value.placeholder = "Inic.";
       value.style.width = "70px";
-      const add = button("Adicionar", async () => {
+      const add = iconButton("add", "", "Adicionar à iniciativa", async () => {
         const v = parseInt(value.value, 10);
         if (!name.value.trim() || !Number.isFinite(v)) return;
         await write(

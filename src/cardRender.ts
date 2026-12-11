@@ -398,7 +398,10 @@ function footer(root: HTMLElement, data: CardData, act: CardActions) {
   const foot = el("div", "card-foot");
   if (data.sharedBy) {
     foot.append(el("span", "sub", `Mostrado por ${data.sharedBy}`));
+  } else if (data.audience === "all") {
+    foot.append(el("span", "sub", "Todos na sala veem este cartão"));
   } else if (act.share) {
+    if (data.audience === "secret") foot.append(el("span", "sub", "Rolagem secreta: só você vê ·"));
     const b = el("button", "share", "Mostrar a todos");
     b.type = "button";
     b.title = "Mostra este cartão na tela de todos na sala";

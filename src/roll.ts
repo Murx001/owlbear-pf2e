@@ -29,6 +29,8 @@ export interface RollRequest {
   hideTarget?: boolean;
   /** Rola em nome de outra pessoa (ex.: o mestre resolvendo o ataque de um jogador). */
   as?: { name: string; color: string };
+  /** Rolagem secreta do mestre: vai só para o histórico dele. */
+  secret?: boolean;
 }
 
 export const DEGREE_TEXT: Record<Degree, string> = {
@@ -178,6 +180,6 @@ export async function publishRoll(req: RollRequest): Promise<RollMessage> {
     msg.degree = degreeOf(total, req.dc, rolls[0]);
   }
 
-  await OBR.broadcast.sendMessage(ROLL_CHANNEL, msg, { destination: "ALL" });
+  await OBR.broadcast.sendMessage(ROLL_CHANNEL, msg, { destination: req.secret ? "LOCAL" : "ALL" });
   return msg;
 }

@@ -28,6 +28,7 @@ OBR.onReady(async () => {
       share: (translated) => {
         const copy: Record<string, unknown> = { ...shown, sharedBy: myName || "Alguém" };
         delete copy.cast;
+        delete copy.audience;
         // Se está lendo a tradução, os outros recebem o cartão traduzido também.
         if (translated && (shown.kind === "spellinfo" || shown.kind === "featinfo")) copy.translated = translated;
         void OBR.broadcast.sendMessage(CARD_SHARE, copy, { destination: "REMOTE" });

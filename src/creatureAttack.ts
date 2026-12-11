@@ -1,8 +1,8 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { closeForTap } from "./tokenTap";
 import { describeResult, resolveAgainst, resolveAttack, type AttackResult, type AttackSpec, type Target } from "./attack";
-import { CARD_SHARE, type CardData } from "./cardData";
-import { showCard } from "./cardView";
+import type { CardData } from "./cardData";
+import { showRollCard } from "./share";
 import { withConditions } from "./conditions";
 import {
   creatureAc,
@@ -172,9 +172,8 @@ export async function creatureAttackSelection(ids: string[]): Promise<boolean> {
     const made = n + (answer.map === "none" ? 0 : answer.map === "double" ? 2 : 1);
     counts.set(c.id, made);
     const card: CardData = { kind: "attack", result, nextPenalty: creatureMapPenalty(made, j.attack) };
-    void showCard(card);
     // O ataque de uma criatura é público: o cartão aparece para todos (o alvo secreto não vaza a CA).
-    void OBR.broadcast.sendMessage(CARD_SHARE, { ...card, sharedBy: "Mestre" }, { destination: "REMOTE" });
+    void showRollCard(card, { public: true, by: "Mestre" });
     j.say(
       `${describeResult(result)}${parsed?.partial ? " (só o primeiro dado de dano foi automatizado)" : ""}${
         parsed ? "" : " (o dano desta criatura não pôde ser lido: role à mão)"

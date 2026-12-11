@@ -64,4 +64,6 @@ export type CardData = (
 ) & {
   /** Preenchido quando outra pessoa mostrou este cartão a todos. */
   sharedBy?: string;
+  /** No cartão de quem rolou: "all" = já apareceu para todos; "secret" = rolagem secreta do mestre. */
+  audience?: "all" | "secret";
 };

@@ -1059,3 +1059,48 @@ button.cond-name:hover:not(:disabled) {
   background: none;
   border: none;
 }
+
+/* ---------- combate: controles do mestre em ícones ---------- */
+.combat-ctrl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+button.cbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+button.cbtn.wide {
+  flex-direction: row;
+  gap: 8px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+button.cbtn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button.cbtn:hover:not(:disabled) {
+  color: var(--gold2);
+}
+button.cbtn.armed {
+  color: #ff7b74;
+  border-color: #ff7b74;
+}

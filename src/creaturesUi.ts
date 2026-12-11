@@ -53,6 +53,7 @@ import { addCombatant, loadCombat, saveCombat } from "./combat";
 import { COND_BY_KEY, CONDITIONS, condTags } from "./conditions";
 import { durationLabel, pruneDurations } from "./durations";
 import { showCard } from "./cardView";
+import { secretRolls, showRollCard } from "./share";
 import { conditionNameButton } from "./conditionCard";
 import { aonSearch } from "./featData";
 import { damageParts, fetchSpell } from "./spellData";
@@ -918,6 +919,7 @@ export function initCreatures(
           sides: dmg.die,
           mod: dmg.bonus,
           as: { name: publicLink(c).name, color: await OBR.player.getColor() },
+          secret: secretRolls(),
         });
       });
       row.append(atk, hit);
@@ -1558,8 +1560,9 @@ export function initCreatures(
           sides: 20,
           mod: creaturePerception(c).value, // com as condições
           as: { name: publicLink(c).name, color: await OBR.player.getColor() },
+          secret: secretRolls(),
         });
-        void showCard({ kind: "check", msg });
+        void showRollCard({ kind: "check", msg });
         await saveCombat(
           addCombatant(await loadCombat(), { id: c.id, name: publicLink(c).name, value: msg.total }),
         );
