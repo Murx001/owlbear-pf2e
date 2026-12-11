@@ -1170,9 +1170,14 @@ details.bulk-vis[open] > summary {
   align-items: flex-end;
   gap: 8px;
 }
-.dice-row .dice,
-.dice-row .fields {
+.dice-row .dice {
   display: contents;
+}
+/* Bônus e CD (e Faces, no dX) andam juntos: ou cabem ao lado dos dados, ou descem juntos. */
+.dice-row .fields {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 140px;
 }
 .dice-row .dice button {
   min-width: 46px;
@@ -1184,10 +1189,10 @@ details.bulk-vis[open] > summary {
 .dice-row .fields label {
   flex: 1 1 64px;
   min-width: 64px;
-  max-width: 120px;
 }
 .dice-hint {
   margin-left: 6px;
+  font-family: var(--sans, sans-serif);
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0;
