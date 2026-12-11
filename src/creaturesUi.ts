@@ -496,6 +496,7 @@ export function initCreatures(
           return {
             tokenId: inst.tokenId!,
             link: publicLink(inst),
+            visible: showOf(inst).token,
           };
         }),
       );
@@ -1157,13 +1158,14 @@ export function initCreatures(
 
   /** As mesmas opções da engrenagem, aplicadas de uma vez às criaturas marcadas. */
   function bulkVisibility(marked: Creature[]): HTMLElement {
-    const d = el("details", "fold");
+    // Parece botão (antes era uma linha de texto que ninguém via).
+    const d = el("details", "fold bulk-vis");
     d.open = foldsOpen.has("bulk:vis");
     d.addEventListener("toggle", () => {
       if (d.open) foldsOpen.add("bulk:vis");
       else foldsOpen.delete("bulk:vis");
     });
-    d.append(el("summary", "sub", `Visível aos jogadores: ${marked.length} marcada(s)`));
+    d.append(el("summary", undefined, `Visibilidade das ${marked.length} marcada(s)`));
     const box = el("div", "visibility");
     for (const [label, key] of VIS_ROWS) {
       const lab = el("label", "manual-toggle");

@@ -2,7 +2,7 @@ import { acWithConditions, withConditions } from "./conditions";
 import type { Durations } from "./durations";
 /**
  * Criaturas do mestre. Ficam só no navegador do mestre (localStorage): CA, PV e salvaguardas
- * nunca vão para a sala. Para os jogadores só segue um estado grosseiro (Ileso, Ferido…).
+ * nunca vão para a sala. Para os jogadores só segue um estado grosseiro (Ileso, Machucado…).
  */
 const STORE = "pf2e.creatures";
 
@@ -14,7 +14,7 @@ export interface CreatureShow {
   token?: boolean;
   /** O nome real; desligado mostra "Criatura" (padrão: escondido). */
   name?: boolean;
-  /** Barra e estado de PV (Ileso, Ferido…), sem números (padrão: visível). */
+  /** Barra e estado de PV (Ileso, Machucado…), sem números (padrão: visível). */
   bar?: boolean;
   /** PV em números, como 12/20 (padrão: escondido). */
   numbers?: boolean;
@@ -181,8 +181,20 @@ export function makeInstances(template: Creature, existing: Creature[], tokenIds
     conditions: {},
     templateId: template.id,
     tokenId,
+    // Token novo já vem com o que a mesa mais usa à mostra; o mestre desliga na engrenagem quando precisar.
+    show: { ...LINK_SHOW, ...(template.show ?? {}) },
   }));
 }
+
+/** O que um token recém-vinculado mostra aos jogadores: tudo, menos os PV em números. */
+export const LINK_SHOW: Required<CreatureShow> = {
+  token: true,
+  name: true,
+  bar: true,
+  numbers: false,
+  ac: true,
+  conditions: true,
+};
 
 export type StatusKey = "unhurt" | "hurt" | "bloodied" | "critical" | "down";
 
@@ -195,11 +207,12 @@ export interface Status {
 
 export function statusOf(c: Pick<Creature, "hp" | "hpMax">): Status {
   const r = c.hpMax > 0 ? c.hp / c.hpMax : 0;
-  if (c.hp <= 0) return { key: "down", label: "Caído", ratio: 0 };
+  // Nomes que não se confundem com termos do PF2e (Ferido = Wounded, Caído = Prone, Crítico = rolagem).
+  if (c.hp <= 0) return { key: "down", label: "Fora de combate", ratio: 0 };
   if (r >= 1) return { key: "unhurt", label: "Ileso", ratio: 1 };
-  if (r > 0.5) return { key: "hurt", label: "Ferido", ratio: 0.75 };
-  if (r > 0.25) return { key: "bloodied", label: "Muito ferido", ratio: 0.4 };
-  return { key: "critical", label: "Crítico", ratio: 0.15 };
+  if (r > 0.5) return { key: "hurt", label: "Machucado", ratio: 0.75 };
+  if (r > 0.25) return { key: "bloodied", label: "Muito machucado", ratio: 0.4 };
+  return { key: "critical", label: "Por um fio", ratio: 0.15 };
 }
 
 /** Resumo público da criatura (vai no token), já sem o que o mestre escondeu. */

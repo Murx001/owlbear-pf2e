@@ -88,16 +88,17 @@ export async function selectedTokenIds(): Promise<string[]> {
 
 /** Liga cada token à sua própria criatura (instância). */
 export async function linkCreatureTokens(
-  pairs: { tokenId: string; link: CreatureLink }[],
+  pairs: { tokenId: string; link: CreatureLink; visible?: boolean }[],
 ): Promise<void> {
   if (pairs.length === 0) return;
-  const byToken = new Map(pairs.map((p) => [p.tokenId, p.link]));
+  const byToken = new Map(pairs.map((p) => [p.tokenId, p]));
   await OBR.scene.items.updateItems([...byToken.keys()], (items) => {
     for (const item of items) {
-      const link = byToken.get(item.id);
-      if (!link) continue;
-      item.metadata[CREATURE_KEY] = link;
-      item.visible = false; // criatura nova começa escondida dos jogadores; o mestre revela na engrenagem
+      const pair = byToken.get(item.id);
+      if (!pair) continue;
+      item.metadata[CREATURE_KEY] = pair.link;
+      // Segue a opção "O token no mapa" da criatura (sem ela, começa escondido; o mestre revela na engrenagem).
+      item.visible = pair.visible ?? false;
       delete item.metadata[KEY]; // um token é ficha de jogador OU criatura
     }
   });

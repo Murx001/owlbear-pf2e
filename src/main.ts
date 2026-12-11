@@ -72,7 +72,10 @@ import {
   type AreaResultMsg,
 } from "./area";
 
-const DICE = [4, 6, 8, 10, 12, 20, 100] as const;
+const DICE = [4, 6, 8, 10, 12, 20] as const;
+/** dX: dado com o número de faces que a pessoa digita (no lugar do d100; d100 é só digitar 100). */
+const X_MIN = 2;
+const X_MAX = 1000;
 const RANK_LETTER: Record<number, string> = { 0: "D", 2: "T", 4: "E", 6: "M", 8: "L" };
 const STORE_ID = "pf2e.pathbuilderId";
 
@@ -106,6 +109,7 @@ app.innerHTML = `
         <h4>Dados avulsos</h4>
         <div class="dice" id="dice"></div>
         <div class="fields">
+          <label id="xsides-wrap" class="xsides" hidden>Faces <input id="xsides" type="number" inputmode="numeric" min="2" max="1000" value="100" /></label>
           <label>Qtd <input id="count" type="number" min="1" max="20" value="1" /></label>
           <label>Bônus <input id="mod" type="number" value="0" /></label>
           <label>CD <input id="dc" type="number" min="0" placeholder="opc." /></label>
@@ -170,8 +174,12 @@ type TabName = (typeof TABS)[number];
 let activeTab: TabName = "agir";
 let focusedCreatureId: string | null = null;
 
+/** Último aviso "Ficha de X importada"; sai da faixa de status ao trocar para outra aba. */
+let importNote = "";
+
 function switchTab(name: TabName) {
   activeTab = name;
+  if (name !== "ficha" && importNote && statusEl.textContent === importNote) statusEl.textContent = "";
   if (name !== "criaturas") focusedCreatureId = null;
   if (current) renderHud(current);
   else renderMasterHud();
@@ -269,7 +277,11 @@ const countEl = $<HTMLInputElement>("#count");
 const modEl = $<HTMLInputElement>("#mod");
 const dcEl = $<HTMLInputElement>("#dc");
 const rollBtn = $<HTMLButtonElement>("#roll");
+const xSidesEl = $<HTMLInputElement>("#xsides");
+const xWrapEl = $<HTMLLabelElement>("#xsides-wrap");
 let sides = 20;
+/** dX selecionado: as faces vêm do campo "Faces", que só aparece nesse caso. */
+let customDie = false;
 
 const int = (el: HTMLInputElement, fallback: number) => {
   const n = parseInt(el.value, 10);
@@ -281,9 +293,11 @@ const diceForm = () => ({
 });
 
 function refreshDice() {
+  if (customDie) sides = Math.min(X_MAX, Math.max(X_MIN, int(xSidesEl, 100)));
   diceEl.querySelectorAll("button").forEach((b) => {
-    b.classList.toggle("active", b.dataset.sides === String(sides));
+    b.classList.toggle("active", customDie ? b.dataset.sides === "x" : b.dataset.sides === String(sides));
   });
+  xWrapEl.hidden = !customDie;
   const f = diceForm();
   dcEl.disabled = !(sides === 20 && f.count === 1);
   rollBtn.textContent = `Rolar ${formulaText(f.count, sides, f.mod)}`;
@@ -296,11 +310,27 @@ for (const d of DICE) {
   b.dataset.sides = String(d);
   b.addEventListener("click", () => {
     sides = d;
+    customDie = false;
     refreshDice();
   });
   diceEl.appendChild(b);
 }
-[countEl, modEl].forEach((el) => el.addEventListener("input", refreshDice));
+{
+  // dX: o campo de faces aparece na própria tela (teclado numérico no celular), sem janela de pergunta.
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = "dX";
+  b.dataset.sides = "x";
+  b.setAttribute("aria-label", "Dado com outro número de faces");
+  b.addEventListener("click", () => {
+    customDie = true;
+    refreshDice();
+    xSidesEl.focus();
+    xSidesEl.select();
+  });
+  diceEl.appendChild(b);
+}
+[countEl, modEl, xSidesEl].forEach((el) => el.addEventListener("input", refreshDice));
 
 rollBtn.addEventListener("click", () => {
   const f = diceForm();
@@ -2497,7 +2527,12 @@ async function importById(id: string) {
     }
     renderSheet(c);
     combatUi?.render();
-    statusEl.textContent = `Ficha de ${c.name} importada.`;
+    // O aviso de importação só aparece na aba Ficha; nas outras ele só ocupava espaço.
+    importNote = `Ficha de ${c.name} importada.`;
+    if (activeTab === "ficha") {
+      statusEl.className = "status";
+      statusEl.textContent = importNote;
+    }
     // Correções de dano das magias da ficha: baixa as que existem e guarda no navegador.
     void prefetchFixes([
       ...c.focusSpells,

@@ -120,7 +120,11 @@ async function createHorde(baseId: string, model: Creature, baseHasCreature: boo
 
   // Criaturas: um token já ligado fica como está; um token sem criatura vira o nº 1.
   const tokenIds = baseHasCreature ? copies.map((c) => c.id) : [baseId, ...copies.map((c) => c.id)];
-  const made = makeInstances(model, loadCreatures(), tokenIds);
+  // A horda segue a visibilidade do token original, então a opção "O token no mapa" acompanha.
+  const made = makeInstances(model, loadCreatures(), tokenIds).map((m) => ({
+    ...m,
+    show: { ...(m.show ?? {}), token: !!base.visible },
+  }));
   // A horda fica na cena do token original (ou na cena escolhida no "+ Criatura").
   const scene = baseScene ?? (getTargetScene() || undefined);
   for (const inst of made) upsertCreature(scene ? { ...inst, scene } : inst);
