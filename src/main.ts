@@ -393,13 +393,19 @@ dieButton("x", "dX", () => {
 rollBtn.addEventListener("click", () => {
   const f = diceForm();
   const dcRaw = dcEl.value.trim();
-  void publishRoll({
-    count: f.count,
-    sides,
-    mod: f.mod,
-    dc: dcRaw === "" ? undefined : parseInt(dcRaw, 10),
-    secret: secretRolls(),
-  }).then((msg) => showRollCard({ kind: "check", msg }));
+  void (async () => {
+    // Dado avulso do mestre sai no nome dele, não no da última ficha que ele abriu.
+    const as = isGmRole ? { name: await OBR.player.getName(), color: await OBR.player.getColor() } : undefined;
+    const msg = await publishRoll({
+      count: f.count,
+      sides,
+      mod: f.mod,
+      dc: dcRaw === "" ? undefined : parseInt(dcRaw, 10),
+      secret: secretRolls(),
+      as,
+    });
+    void showRollCard({ kind: "check", msg });
+  })();
 });
 
 /* ---------- aba Ficha ---------- */
